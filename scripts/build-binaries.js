@@ -71,6 +71,11 @@ const OPTIONAL_EXTERNALS = [
   'typescript',
   '@babel/preset-typescript',
   '@babel/preset-typescript/package.json',
+  // Vite imports it only for `css.transformer: 'lightningcss'`, which unipress never sets, and it
+  // is an optional peer vite's install leaves out: a checkout of this repo alone (CI) has none, and
+  // bun stopped on the literal `import("lightningcss")` ("Could not resolve"), failing every binary
+  // job from 2026-11-16. A workspace install happens to hold it, so a local build passed.
+  'lightningcss',
 ]
 
 // `--compile-autoload-package-json` (off by default in bun compile) enables
