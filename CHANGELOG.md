@@ -1,5 +1,13 @@
 # Changelog
 
+## After 1.1.42
+
+### Fixed
+
+- **The standalone binaries build again.** Every binary build since 1.1.40 stopped on vite's optional
+  `lightningcss` import, which unipress never uses, so Homebrew and the release downloads stayed on
+  1.1.39. Releases from this one on have binaries again.
+
 ## After 1.1.29
 
 ### Fixed
