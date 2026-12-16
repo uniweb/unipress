@@ -1,6 +1,6 @@
 # Releasing unipress
 
-unipress reaches people three ways, and a release is all three, in this order. Each step is the maintainer's.
+unipress reaches people three ways, and a release is all three, in this order.
 
 ## 1. npm
 
@@ -18,7 +18,7 @@ So changing a foundation takes three things in the same commit: a new `version` 
 
 ## 3. Binaries and Homebrew
 
-Standalone binaries are built, signed and notarized in a private pipeline, which the maintainer dispatches with the version. It checks out the `v<version>` tag, compiles for macOS, Linux and Windows, runs [`scripts/smoke.js`](./scripts/smoke.js) on each binary against the foundations just deployed, uploads to the GitHub Release, and bumps the Homebrew tap.
+Standalone binaries are built, signed and notarized in a private pipeline, dispatched with the version once step 2's deploy has finished. It checks out the `v<version>` tag, compiles for macOS, Linux and Windows, runs [`scripts/smoke.js`](./scripts/smoke.js) on each binary against the foundations just deployed, uploads to the GitHub Release, and bumps the Homebrew tap.
 
 ## Before a release
 
