@@ -14,7 +14,7 @@ The tag runs [`deploy-foundations.yml`](./.github/workflows/deploy-foundations.y
 
 **A deployed version never changes.** A document pins a foundation by version, and a binary bundles the `@uniweb/core` it was built with. A foundation is built against the kit on npm, and a kit newer than a binary's core can import what that core does not have, so rebuilding a version in place breaks every older binary on its next fresh download.
 
-So changing a foundation takes three things in the same commit: a new `version` in its `package.json`, its pin in [`src/foundations-data.js`](./src/foundations-data.js), and the regenerated templates (`node scripts/generate-templates-data.js`). `tests/paper.test.js` fails when a pin and a version disagree. The deploy warns when a foundation's source changed under a version already deployed.
+So changing a foundation takes three things in the same commit: a new `version` in its `package.json`, its pin in [`src/foundations-data.js`](./src/foundations-data.js) (its `ref` and its `source` URL), and the regenerated templates (`node scripts/generate-templates-data.js`). `tests/paper.test.js` fails when a pin and a version disagree. The deploy warns when a foundation's source changed under a version already deployed.
 
 ## 3. Binaries and Homebrew
 
