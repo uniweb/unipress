@@ -97,13 +97,13 @@ import { foundationUrl } from './registry-base.js'
 const publicUrl = (name, version) => foundationUrl(name, version)
 
 const BOOK_FOUNDATION = {
-  ref: '@unipress/book@0.5.5',
-  source: { url: publicUrl('book', '0.5.5') },
+  ref: '@unipress/book@0.5.6',
+  source: { url: publicUrl('book', '0.5.6') },
 }
 
 const DATA_FOUNDATION = {
-  ref: '@unipress/data@0.2.2',
-  source: { url: publicUrl('data', '0.2.2') },
+  ref: '@unipress/data@0.2.3',
+  source: { url: publicUrl('data', '0.2.3') },
 }
 
 const BUSINESS_DOCS_FOUNDATION = {

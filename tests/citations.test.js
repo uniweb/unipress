@@ -38,7 +38,8 @@ describe('a numbered style', () => {
     cited(website, ieee, 'garey')
     expect(cited(website, ieee, 'karp')).toBe('[1]')
     expect(cited(website, ieee, 'garey')).toBe('[2]')
-    expect(cited(website, ieee, 'garey; karp')).toBe('[2], [1]')
+    // A cluster shows them as the style sorts its cites: IEEE's by number.
+    expect(cited(website, ieee, 'garey; karp')).toBe('[1], [2]')
   })
 
   it('lists them by those numbers, then what nothing cites in the order the section gives', () => {

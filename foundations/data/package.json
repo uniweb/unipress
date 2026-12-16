@@ -1,6 +1,6 @@
 {
   "name": "@unipress/data",
-  "version": "0.2.2",
+  "version": "0.2.3",
   "description": "Data foundation for Uniweb. Aggregates structured records (members, publications, funding, supervisions) and emits Excel workbooks and Word reports. Drives @uniweb/unipress's data-report and directory templates.",
   "type": "module",
   "private": true,
@@ -31,7 +31,7 @@
     "@uniweb/kit": "workspace:*",
     "@uniweb/loom": "workspace:*",
     "@uniweb/press": "workspace:*",
-    "citestyle": "^1.0.1",
+    "citestyle": "^1.3.2",
     "recharts": "^2.15.0"
   },
   "devDependencies": {
