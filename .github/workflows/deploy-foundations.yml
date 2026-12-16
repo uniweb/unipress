@@ -94,7 +94,17 @@ jobs:
         run: node scripts/ci-flip-workspace-deps.js
 
       - name: Install dependencies
-        run: pnpm install --ignore-workspace --no-frozen-lockfile
+        # The registry can list a version before it serves its tarball: on v1.1.47
+        # the install got a 404 for @uniweb/core 1.6.24, published a minute
+        # before, and nothing was deployed. So an install is tried again a while.
+        shell: bash
+        run: |
+          for attempt in $(seq 1 20); do
+            pnpm install --ignore-workspace --no-frozen-lockfile && exit 0
+            echo "install failed ($attempt), trying again in 30s"; sleep 30
+          done
+          echo "::error::the install kept failing"
+          exit 1
 
       - name: Check out what is deployed
         shell: bash
@@ -110,6 +120,14 @@ jobs:
         shell: bash
         run: |
           set -e
+          # Tried again a while, as in the install step above.
+          install() {
+            for attempt in $(seq 1 20); do
+              pnpm install --ignore-workspace --no-frozen-lockfile && return 0
+              echo "install failed ($attempt), trying again in 30s"; sleep 30
+            done
+            return 1
+          }
           mkdir -p _staging
           previous=$(git describe --tags --abbrev=0 --match 'v*' HEAD^ 2>/dev/null || true)
           for foundation_dir in foundations/*/; do
@@ -135,7 +153,7 @@ jobs:
             # Per-foundation install. The flip-workspace-deps step above
             # already rewrote each foundation's package.json so workspace:*
             # → ^<npm-version>; pnpm install resolves cleanly.
-            (cd "$foundation_dir" && pnpm install --ignore-workspace --no-frozen-lockfile)
+            (cd "$foundation_dir" && install)
 
             # Build via the foundation's own script. uniweb is in the
             # foundation's devDeps after the install above.
