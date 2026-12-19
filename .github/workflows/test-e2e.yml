@@ -61,7 +61,7 @@ jobs:
       - name: Setup pnpm
         uses: pnpm/action-setup@v6
         with:
-          version: 10
+          version: 12
 
       - name: Setup Node.js
         uses: actions/setup-node@v7
@@ -73,8 +73,12 @@ jobs:
         # scripts/ci-flip-workspace-deps.js.
         run: node scripts/ci-flip-workspace-deps.js
 
+      # pnpm stops at an install script nobody approved, and esbuild has one, which only saves it
+      # time at each start. strictDepBuilds=false leaves the script out and goes on. (--allow-build
+      # would write a pnpm-workspace.yaml in the foundation's folder, which uniweb 1.43.6 and older
+      # take for a workspace with no packages.)
       - name: Install CLI dependencies
-        run: pnpm install --ignore-workspace --no-frozen-lockfile
+        run: pnpm install --ignore-workspace --no-frozen-lockfile --config.strictDepBuilds=false
 
       - name: Build foundations
         shell: bash
@@ -83,7 +87,7 @@ jobs:
           for foundation_dir in foundations/*/; do
             name=$(basename "$foundation_dir")
             echo "===== Building $name ====="
-            (cd "$foundation_dir" && pnpm install --ignore-workspace --no-frozen-lockfile)
+            (cd "$foundation_dir" && pnpm install --ignore-workspace --no-frozen-lockfile --config.strictDepBuilds=false)
             (cd "$foundation_dir" && pnpm build)
             test -f "$foundation_dir/dist/entry.js" || {
               echo "::error::no dist/entry.js produced for $name"
@@ -137,7 +141,7 @@ jobs:
       - name: Setup pnpm
         uses: pnpm/action-setup@v6
         with:
-          version: 10
+          version: 12
 
       - name: Setup Node.js
         uses: actions/setup-node@v7
@@ -153,7 +157,7 @@ jobs:
         run: node scripts/ci-flip-workspace-deps.js
 
       - name: Install CLI dependencies
-        run: pnpm install --ignore-workspace --no-frozen-lockfile
+        run: pnpm install --ignore-workspace --no-frozen-lockfile --config.strictDepBuilds=false
 
       - name: Build foundations
         if: ${{ inputs.foundations != 'pinned' }}
@@ -161,7 +165,7 @@ jobs:
         run: |
           set -e
           for foundation_dir in foundations/*/; do
-            (cd "$foundation_dir" && pnpm install --ignore-workspace --no-frozen-lockfile)
+            (cd "$foundation_dir" && pnpm install --ignore-workspace --no-frozen-lockfile --config.strictDepBuilds=false)
             (cd "$foundation_dir" && pnpm build)
           done
 
