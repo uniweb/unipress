@@ -63,19 +63,21 @@ console.log(`[build-binaries] target:  ${target}`)
 console.log(`[build-binaries] entry:   ${ENTRY}`)
 console.log(`[build-binaries] output:  ${outPath}`)
 
-// Packages that are only require()'d inside try/catch probes (cosmiconfig,
-// @babel/core, etc. trying to lazy-load optional loaders). Bundling them
-// would pull in their own transitive graphs for no runtime benefit. Mark
-// them external so bun emits runtime requires that the try/catch swallows.
-const OPTIONAL_EXTERNALS = [
+// What the binary leaves out. Bun resolves every import it can read, taken or not, and
+// stops at one it can't find ("Could not resolve").
+const EXTERNALS = [
+  // Only require()'d inside try/catch probes (cosmiconfig, @babel/core, etc. trying to
+  // lazy-load optional loaders). Bundling them would pull in their own transitive graphs for
+  // no runtime benefit; left out, the runtime require fails and the try/catch swallows it.
   'typescript',
   '@babel/preset-typescript',
   '@babel/preset-typescript/package.json',
-  // Vite imports it only for `css.transformer: 'lightningcss'`, which unipress never sets, and it
-  // is an optional peer vite's install leaves out: a checkout of this repo alone (CI) has none, and
-  // bun stopped on the literal `import("lightningcss")` ("Could not resolve"), failing every binary
-  // job from 2026-11-16. A workspace install happens to hold it, so a local build passed.
-  'lightningcss',
+  // unipress runs no bundler. Vite is reached only through @uniweb/build's schema builder, where
+  // it parses a foundation's compute functions, and unipress never builds a foundation's schema.
+  // ⛔ Bundled, it brought its own optional imports with it: `lightningcss` stopped every binary job
+  // from 2026-11-16, and Vite 8's `@vitejs/devtools` would have again. (A workspace install can
+  // hold such a package by chance, so a local build passes where CI's doesn't.)
+  'vite',
 ]
 
 // `--compile-autoload-package-json` (off by default in bun compile) enables
@@ -88,8 +90,8 @@ const args = [
   'build', ENTRY, '--compile', '--target', target, '--outfile', outPath,
   '--compile-autoload-package-json',
 ]
-for (const ext of OPTIONAL_EXTERNALS) {
-  args.push('--external', ext)
+for (const name of EXTERNALS) {
+  args.push('--external', name)
 }
 const result = spawnSync('bun', args, { stdio: 'inherit', cwd: PKG_DIR })
 if (result.status !== 0) {
