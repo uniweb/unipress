@@ -5,6 +5,4 @@ export default defineConfig({
     include: ['tests/**/*.test.{js,jsx}'],
     environment: 'jsdom',
   },
-  // Foundation source uses JSX; vitest needs the React transform.
-  esbuild: { jsx: 'automatic' },
 })
