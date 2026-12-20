@@ -2,3 +2,7 @@ packages:
   - .
   - foundations/*
   - documents/*
+
+# pnpm 12 installs before it runs a script when a package.json changed. Here that install can't
+# work: the workspace:* packages this one needs are in the workspace around it, not in this one.
+verifyDepsBeforeRun: false
