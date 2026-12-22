@@ -1,5 +1,17 @@
 # Changelog
 
+## After 1.1.50
+
+### Fixed
+
+- **1.1.50 compiled nothing to PDF, Typst, Paged.js, EPUB, Word or Excel with the published
+  foundations.** It stopped with `Cannot find module './typst-….js'`. Book 0.5.7, business-docs 0.2.3
+  and data 0.2.4 are the first foundations built with Vite 8. Vite 8 writes the import of a chunk a
+  format loads on demand in backticks, which the download didn't read, so it cached each foundation
+  without those chunks. A foundation given as a directory (`--foundation <dir>`) worked. The
+  download now reads those imports, and it completes a cache that 1.1.50 left short at the next
+  compile. With a complete cache it uses no network.
+
 ## After 1.1.42
 
 ### Fixed

@@ -13,9 +13,10 @@
 // A built foundation is a small entry (`entry.js`, the @uniweb/build
 // standard output name) plus a set of sibling chunks referenced by
 // relative imports (and further chunks dynamically imported from those).
-// `fetchFoundationToCache` walks the import graph: it downloads the entry,
-// scans for `./*.js` imports (static and dynamic), fetches each, and
-// recurses. That's enough to cover @uniweb/build's output — all sibling
+// `fetchFoundationToCache` walks the import graph: it takes the entry,
+// scans for `./*.js` imports (static and dynamic), takes each, and
+// recurses, reading a file from the cache when it is there and fetching it
+// when it isn't. That's enough to cover @uniweb/build's output — all sibling
 // chunks live next to the entry. Imports NOT starting with './' are bare
 // specifiers (external like 'react') or absolute URLs and are not part of
 // the fetch graph.
@@ -31,16 +32,23 @@
 // field and this module will verify bytes before caching.
 
 import { existsSync } from 'node:fs'
-import { mkdir, writeFile } from 'node:fs/promises'
+import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { dirname, join, posix } from 'node:path'
 import { FoundationFetchError } from './errors.js'
 import { getCacheDir } from './typst/binary-manager.js'
 import { externalShimPackages } from './runtime-externals.js'
 
 // Match `./chunk.js` only in actual ESM import positions — `from './x'`,
-// `import './x'`, or `import('./x')`. A broad "match any quoted ./x.js"
-// picks up Node-core strings embedded in bundled commonjs shims.
-const RELATIVE_JS_IMPORT = /(?:from\s*|\bimport\s*\(?\s*)['"](\.\/[^'"]+\.(?:js|mjs|cjs))['"]/g
+// `import './x'`, or `import('./x')` — in single quotes, double quotes, or a
+// template literal without substitutions, which is how Vite 8's bundler
+// writes a dynamic import (import(`./x.js`)). A broad "match any quoted
+// ./x.js" picks up Node-core strings embedded in bundled commonjs shims.
+const RELATIVE_JS_IMPORT = /(?:from\s*|\bimport\s*\(?\s*)(['"`])(\.\/(?:(?!\$\{)[^'"`])+?\.(?:js|mjs|cjs))\1/g
+
+/** The relative `./*.js` modules a built chunk imports, statically or dynamically. */
+export function relativeImportsOf(text) {
+  return Array.from(text.matchAll(RELATIVE_JS_IMPORT), (match) => match[2])
+}
 
 // Foundation entry filename. The framework standard is `entry.js`;
 // `foundation.js` is the legacy name some already-published foundations
@@ -79,21 +87,6 @@ export function getFoundationCachePath(url) {
 export async function fetchFoundationToCache(url, { onProgress = () => {} } = {}) {
   const cacheDir = getFoundationCacheDir(url)
 
-  // Reuse a prior download under either the standard or legacy entry name.
-  for (const name of ENTRY_CANDIDATES) {
-    const cached = join(cacheDir, name)
-    if (existsSync(cached)) {
-      onProgress(`using cached foundation: ${cached}`)
-      // Refresh the external shims even on a cache hit: it's a handful of tiny
-      // files, and it self-heals a cache populated by an older unipress (which
-      // left an empty node_modules or dead symlinks that no longer resolve).
-      await writeExternalShims(cacheDir, onProgress)
-      return cached
-    }
-  }
-  onProgress(`downloading foundation graph from ${url}`)
-  await mkdir(cacheDir, { recursive: true })
-
   // Directory URL the individual chunk files live under. Works whether
   // the input URL ends in an entry filename or at the containing directory.
   const urlObj = new URL(url)
@@ -101,35 +94,54 @@ export async function fetchFoundationToCache(url, { onProgress = () => {} } = {}
   urlObj.pathname = pathname.endsWith('/') ? pathname : pathname + '/'
   const baseUrl = urlObj.toString()
 
-  // Prefer entry.js (framework standard); fall back to foundation.js
-  // (foundations published before the entry rename).
-  const entryName = await pickRemoteEntry(baseUrl, onProgress)
+  // Reuse a prior download under either the standard or legacy entry name.
+  let entryName = ENTRY_CANDIDATES.find((name) => existsSync(join(cacheDir, name)))
+  if (entryName) {
+    onProgress(`using cached foundation: ${join(cacheDir, entryName)}`)
+  } else {
+    onProgress(`downloading foundation graph from ${url}`)
+    await mkdir(cacheDir, { recursive: true })
+    // Prefer entry.js (framework standard); fall back to foundation.js
+    // (foundations published before the entry rename).
+    entryName = await pickRemoteEntry(baseUrl, onProgress)
+  }
 
-  const fetched = new Set()
+  // Walk the graph from the entry, cached or not: a file the cache holds is
+  // read from it, and one it lacks is fetched. So a whole cache needs no
+  // network, and a cache an older unipress left short is completed: 1.1.50
+  // and earlier missed a dynamic import written in backticks, and cached a
+  // foundation built with Vite 8 without the chunks it loads on demand.
+  const seen = new Set()
+  let downloaded = 0
   const queue = [entryName]
   while (queue.length > 0) {
     const rel = queue.shift()
-    if (fetched.has(rel)) continue
-    fetched.add(rel)
+    if (seen.has(rel)) continue
+    seen.add(rel)
 
-    const fullUrl = new URL(rel, baseUrl).toString()
-    const buf = await fetchOne(fullUrl)
     const localPath = join(cacheDir, rel)
-    await mkdir(dirname(localPath), { recursive: true })
-    await writeFile(localPath, buf)
-    onProgress(`  ${buf.length} bytes: ${rel}`)
+    let buf
+    if (existsSync(localPath)) {
+      buf = await readFile(localPath)
+    } else {
+      buf = await fetchOne(new URL(rel, baseUrl).toString())
+      await mkdir(dirname(localPath), { recursive: true })
+      await writeFile(localPath, buf)
+      downloaded++
+      onProgress(`  ${buf.length} bytes: ${rel}`)
+    }
 
-    // Scan text for relative imports and enqueue.
-    const text = buf.toString('utf8')
-    for (const match of text.matchAll(RELATIVE_JS_IMPORT)) {
-      const discovered = normaliseRelative(rel, match[1])
-      if (!fetched.has(discovered)) queue.push(discovered)
+    for (const spec of relativeImportsOf(buf.toString('utf8'))) {
+      const discovered = normaliseRelative(rel, spec)
+      if (!seen.has(discovered)) queue.push(discovered)
     }
   }
+  // Refresh the external shims on every call: it's a handful of tiny files,
+  // and it self-heals a cache populated by an older unipress (which left an
+  // empty node_modules or dead symlinks that no longer resolve).
   await writeExternalShims(cacheDir, onProgress)
-  const entryPath = join(cacheDir, entryName)
-  onProgress(`foundation cached at ${cacheDir} (${fetched.size} file(s))`)
-  return entryPath
+  if (downloaded) onProgress(`foundation cached at ${cacheDir} (${seen.size} file(s), ${downloaded} downloaded)`)
+  return join(cacheDir, entryName)
 }
 
 // Probe the registry for the foundation's entry file. Returns the first
